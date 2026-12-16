@@ -1,0 +1,13 @@
+# Template repo only. /new-case replaces this file with gitignore.template.
+.claude/settings.local.json
+.claude-state/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Office documents and PDFs (IR reports, templates, exports); never tracked
+*.pdf
+*.docx
+*.docm
+*.pptx
+*.pptm

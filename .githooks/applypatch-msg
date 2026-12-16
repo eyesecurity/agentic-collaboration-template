@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tracked applypatch-msg hook. The case has no applypatch-msg checks of its own: this only runs the
+# user's own applypatch-msg hook, which `core.hooksPath .githooks` would otherwise switch
+# off. See run-user-hook.sh.
+. "$(dirname "$0")/run-user-hook.sh"
+run_user_hook "$(basename "$0")" "$@"

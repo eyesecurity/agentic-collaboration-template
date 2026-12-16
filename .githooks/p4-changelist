@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tracked p4-changelist hook. The case has no p4-changelist checks of its own: this only runs the
+# user's own p4-changelist hook, which `core.hooksPath .githooks` would otherwise switch
+# off. See run-user-hook.sh.
+. "$(dirname "$0")/run-user-hook.sh"
+run_user_hook "$(basename "$0")" "$@"

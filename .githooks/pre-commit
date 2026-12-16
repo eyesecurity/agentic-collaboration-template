@@ -1,0 +1,62 @@
+#!/bin/sh
+# Tracked pre-commit hook (enabled via: git config core.hooksPath .githooks;
+# .claude/hooks/git-sync.sh sets this automatically).
+# 1. Runs the user's own pre-commit hook first (see run-user-hook.sh). It goes first
+#    because it may stage files (formatters), and the case checks below must judge
+#    what will actually be committed.
+# 2. Blocks sensitive paths, secret files, archives/raw logs and files > 10 MB.
+#    Adapt the blocked paths to your folder layout. Keep them in step with .gitignore.
+. "$(dirname "$0")/run-user-hook.sh"
+run_user_hook pre-commit "$@" || exit $?
+# Byte semantics from here on (after the user's hook, which keeps its own locale): in a
+# UTF-8 locale macOS `tr` stops at the first invalid byte in a name, and every staged
+# name after it would go unchecked.
+LC_ALL=C; export LC_ALL
+
+tmp=$(mktemp) && [ -n "$tmp" ] || { echo "pre-commit: mktemp failed; nothing committed." >&2; exit 1; }
+trap 'rm -f "$tmp" "$tmp.z"' EXIT
+# -z: names are listed raw, never quoted. Without it git wraps a name holding non-ASCII
+# bytes or a quote in "..." with escapes ("01_raw/caf\303\251.txt"), and no
+# pattern below would match it. NULs become newlines for POSIX `read`, so a name that
+# itself holds a newline would be checked as separate fragments: refuse those outright.
+if ! git diff --cached --name-only -z --diff-filter=ACMRT > "$tmp.z"; then
+  echo "pre-commit: could not list the staged files; nothing committed." >&2; exit 1
+fi
+if [ "$(tr -cd '\n' < "$tmp.z" | wc -c)" -ne 0 ]; then
+  echo "pre-commit: blocked: a staged file name contains a newline; nothing committed." >&2
+  echo "  Find it (git shows it escaped): git diff --cached --name-only" >&2
+  echo "  Unstage it with: git reset -q -- <its folder>   (or everything: git reset -q)" >&2
+  exit 1
+fi
+if ! tr '\0' '\n' < "$tmp.z" > "$tmp" || [ "$(wc -c < "$tmp")" -ne "$(wc -c < "$tmp.z")" ]; then
+  echo "pre-commit: could not read the staged file names; nothing committed." >&2; exit 1
+fi
+fail=0
+# say <message> <name>: names are shown through `cat -v`, so a control character in a
+# file name cannot rewrite the terminal.
+say() { printf 'pre-commit: %s: %s\n' "$1" "$(printf '%s' "$2" | cat -v)" >&2; fail=1; }
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  case "$f" in
+    # Sensitive folders (evidence; raw input and raw tool output; parsed copies)
+    00_evidence/*|01_raw/*|02_parsed/*) say "blocked sensitive path" "$f";;
+    # Secrets and credentials
+    .secrets/*|*.mask_values|*.key|*.pem|.env|*.env|*.secret) say "blocked secret file" "$f";;
+    # Archives, documents, raw logs and captures
+    *.tgz|*.zip|*.gz|*.tar|*.7z|*.pdf|*.docx|*.docm|*.pptx|*.pptm|*.jsonl|*.evtx|*.pcap*|*.log) say "blocked archive/raw file" "$f";;
+  esac
+  # A staged name that cannot be looked up is not checked; refuse it rather than pass it.
+  # ":0:<name>", not ":<name>": a file named "0:f1" would otherwise be read as stage 0 of f1.
+  if ! size=$(git cat-file -s ":0:$f" 2>/dev/null); then
+    say "blocked a staged entry whose size cannot be read (submodule or unusual name?)" "$f"
+    continue
+  fi
+  [ "$size" -le 10485760 ] || say "blocked large file (>10MB)" "$f"
+done < "$tmp"
+if [ "$fail" -ne 0 ]; then
+  {
+    echo "pre-commit: nothing was committed. Unstage a path with: git reset -q -- <path>"
+    echo "  For the untracked folders: git reset -q -- 00_evidence 01_raw 02_parsed"
+  } >&2
+fi
+exit $fail

@@ -1,0 +1,76 @@
+# Copy this file to .gitignore in the root of the new repo.
+# (It is named gitignore.template here so it does not hide the template itself.)
+#
+# Default-deny: nothing is tracked unless it is allow-listed below.
+# Sensitive data (evidence, raw logs, personal data, secrets) must never reach the remote.
+# Do not use `git add -f`.
+/*
+
+# ---- Allow-listed work products (adapt to your layout) ----
+!/.gitignore
+!/README.md
+!/CASE.md
+!/CLAUDE.md
+!/evidence_manifest/
+!/03_analysis/
+!/04_timeline/
+!/05_handoff/
+!/tools/
+!/examples/
+!/.githooks/
+!/.claude/
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
+!/.claude/skills/
+!/.claude/agents/
+
+# ---- Sensitive folders, never tracked (explicit, also covered by default-deny) ----
+/00_evidence/
+/01_raw/
+/02_parsed/
+
+# ---- Archive, image and log-like files, anywhere in the tree ----
+*.tgz
+*.tar
+*.tar.*
+*.gz
+*.zip
+*.7z
+*.rar
+*.pdf
+*.docx
+*.pptx
+*.docm
+*.pptm
+*.xlsx
+*.eml
+*.msg
+*.pcap
+*.pcapng
+*.evtx
+*.E01
+*.dd
+*.img
+*.vmdk
+*.mem
+*.dmp
+*.log
+*.jsonl
+*.sqlite
+*.db
+._*
+.DS_Store
+
+# ---- Secrets ----
+.mask_values
+*.secret
+*.key
+*.pem
+.env
+*.env
+/.secrets/
+
+# ---- Tool caches ----
+__pycache__/
+*.pyc
